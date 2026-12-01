@@ -155,8 +155,23 @@ async function hataBekle(is, desen, ad) {
     assert.ok(!wa.oturumVarMi());
     assert.strictEqual(wa.durum().durum, 'kapali');
 
+    // Protokol sürümü: önce web sürümü; Baileys dosyası hatalıysa (bayat/erişilemez) diskteki son sürüm
+    const WEB = [2, 3000, 1056658690];
+    assert.deepStrictEqual(await wa.waSurumu({
+      fetchLatestWaWebVersion: async () => ({ version: WEB, isLatest: true }),
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] })
+    }), WEB, 'web sürümü önce');
+    assert.deepStrictEqual(await wa.waSurumu({
+      fetchLatestWaWebVersion: async () => ({ version: [2, 3000, 9], isLatest: false, error: new Error('ag') }),
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1], isLatest: false, error: new Error('ag') })
+    }), WEB, 'ikisi de hatalıysa diskteki son sürüm');
+    assert.deepStrictEqual(await wa.waSurumu({
+      fetchLatestWaWebVersion: async () => { throw new Error('ag'); },
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 7] })
+    }), [2, 3000, 7], 'web yoksa Baileys dosyası');
+
     assert.ok(degisimler.includes('qr') && degisimler.includes('bagli'), 'dinleyici durumları aldı');
-    console.log('WhatsApp birim testleri geçti: telefon düzeni, QR, eşleşme (515), gönderim, hata yolları, çakışma, loggedOut, çıkış.');
+    console.log('WhatsApp birim testleri geçti: telefon düzeni, QR, eşleşme (515), gönderim, hata yolları, çakışma, loggedOut, çıkış, protokol sürümü.');
     wa.kapat();
     process.exit(0);
   } catch (e) {

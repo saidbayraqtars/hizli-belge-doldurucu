@@ -114,6 +114,42 @@ async function baileys() {
 
 function testMotoru(lib) { kutuphane = lib; }
 
+// ─── WhatsApp Web protokol sürümü ───────────────────────────────────────────
+// 2026-12-01: Baileys'in GitHub'daki sürüm dosyası bayat kaldı (2.3000.1043857760);
+// WhatsApp bu sürümü "405 Connection Failure" ile reddetti, QR hiç gelmedi
+// (Vega WhatsApp'ta da aynı gün görüldü). Sıra: web.whatsapp.com'daki güncel
+// sürüm → Baileys sürüm dosyası → son başarılı sürüm (diskte) → kütüphane varsayılanı.
+// fetchLatestBaileysVersion hata fırlatmaz, varsayılan sürümü { error } ile döner;
+// o yüzden error alanı ayrıca denetlenir.
+
+function surumDosyasi() {
+  return path.join(path.dirname(oturumKlasoru()), 'whatsapp-surum.json');
+}
+
+function surumOku() {
+  try {
+    const v = JSON.parse(fs.readFileSync(surumDosyasi(), 'utf8'));
+    return Array.isArray(v.version) ? v.version : null;
+  } catch (e) { return null; }
+}
+
+function surumYaz(version) {
+  try { fs.writeFileSync(surumDosyasi(), JSON.stringify({ version, tarih: new Date().toISOString() })); } catch (e) { /* yoksay */ }
+}
+
+async function waSurumu(lib) {
+  const gecerli = (s) => (s && !s.error && Array.isArray(s.version) ? s.version : null);
+  let version = null;
+  if (typeof lib.fetchLatestWaWebVersion === 'function') {
+    try { version = gecerli(await lib.fetchLatestWaWebVersion({})); } catch (e) { version = null; }
+  }
+  if (!version && typeof lib.fetchLatestBaileysVersion === 'function') {
+    try { version = gecerli(await lib.fetchLatestBaileysVersion()); } catch (e) { version = null; }
+  }
+  if (version) { surumYaz(version); return version; }
+  return surumOku() || undefined;
+}
+
 function sessizGunluk() {
   const g = {
     trace() {}, debug() {}, info() {},
@@ -170,13 +206,12 @@ async function baglan(secenek) {
   try {
     const lib = await baileys();
     const makeWASocket = lib.default || lib.makeWASocket;
-    const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = lib;
+    const { useMultiFileAuthState, DisconnectReason } = lib;
 
     fs.mkdirSync(oturumKlasoru(), { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(oturumKlasoru());
 
-    let version;
-    try { version = (await fetchLatestBaileysVersion()).version; } catch (e) { version = undefined; }
+    const version = await waSurumu(lib);
     if (benimNesil !== nesil) return durum();
 
     const s = makeWASocket({
@@ -385,5 +420,5 @@ function pdfGonder({ telefon, mesaj, pdf, dosyaAdi }) {
 
 module.exports = {
   durum, dinle, baglan, otomatikBaslat, cikis, kapat, qrIptal, pdfGonder,
-  telefonDuzenle, telefonGecerliMi, oturumVarMi, testMotoru
+  telefonDuzenle, telefonGecerliMi, oturumVarMi, testMotoru, waSurumu
 };
