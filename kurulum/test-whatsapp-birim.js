@@ -155,20 +155,25 @@ async function hataBekle(is, desen, ad) {
     assert.ok(!wa.oturumVarMi());
     assert.strictEqual(wa.durum().durum, 'kapali');
 
-    // Protokol sürümü: önce web sürümü; Baileys dosyası hatalıysa (bayat/erişilemez) diskteki son sürüm
-    const WEB = [2, 3000, 1056658690];
+    // Protokol sürümü: canlı (isLatest) kaynakların en yenisi; düşerse disk; asla tabandan eski değil
+    const WEB = [2, 3000, 1059000000];
     assert.deepStrictEqual(await wa.waSurumu({
       fetchLatestWaWebVersion: async () => ({ version: WEB, isLatest: true }),
-      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] })
-    }), WEB, 'web sürümü önce');
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1058000000], isLatest: true })
+    }), WEB, 'canlıların en yenisi');
     assert.deepStrictEqual(await wa.waSurumu({
       fetchLatestWaWebVersion: async () => ({ version: [2, 3000, 9], isLatest: false, error: new Error('ag') }),
       fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1], isLatest: false, error: new Error('ag') })
     }), WEB, 'ikisi de hatalıysa diskteki son sürüm');
     assert.deepStrictEqual(await wa.waSurumu({
       fetchLatestWaWebVersion: async () => { throw new Error('ag'); },
-      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 7] })
-    }), [2, 3000, 7], 'web yoksa Baileys dosyası');
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1059500000], isLatest: true })
+    }), [2, 3000, 1059500000], 'web yoksa Baileys dosyası');
+    fs.writeFileSync(path.join(path.dirname(process.env.BELGE_WA_OTURUM), 'whatsapp-surum.json'), JSON.stringify({ version: [2, 3000, 1043857760] }));
+    assert.deepStrictEqual(await wa.waSurumu({
+      fetchLatestWaWebVersion: async () => { throw new Error('ag'); },
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1023223821], isLatest: false, error: new Error('ag') })
+    }), [2, 3000, 1057620564], 'diskte eski (405) sürüm varsa taban');
 
     assert.ok(degisimler.includes('qr') && degisimler.includes('bagli'), 'dinleyici durumları aldı');
     console.log('WhatsApp birim testleri geçti: telefon düzeni, QR, eşleşme (515), gönderim, hata yolları, çakışma, loggedOut, çıkış, protokol sürümü.');

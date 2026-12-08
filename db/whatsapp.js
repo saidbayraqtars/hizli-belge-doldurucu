@@ -137,17 +137,28 @@ function surumYaz(version) {
   try { fs.writeFileSync(surumDosyasi(), JSON.stringify({ version, tarih: new Date().toISOString() })); } catch (e) { /* yoksay */ }
 }
 
+// 2026-12-08: Bilinen en düşük çalışan sürüm (canlı denendi, QR geliyor). Daha eskisi
+// 405 ile reddediliyor (2.3000.1043857760 ve Baileys 6.7.23 gömülü 2.3000.1023223821).
+// Kaynaklar düşerse ya da diskte eski sürüm kalmışsa bundan eskisine inilmez.
+const SURUM_TABANI = [2, 3000, 1057620564];
+const surumGecerli = (v) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0);
+const surumKarsilastir = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
+const enYeni = (...vs) => vs.filter(surumGecerli).reduce((m, v) => (!m || surumKarsilastir(v, m) > 0 ? v : m), null);
+
 async function waSurumu(lib) {
-  const gecerli = (s) => (s && !s.error && Array.isArray(s.version) ? s.version : null);
-  let version = null;
-  if (typeof lib.fetchLatestWaWebVersion === 'function') {
-    try { version = gecerli(await lib.fetchLatestWaWebVersion({})); } catch (e) { version = null; }
+  // Yalnız isLatest=true (canlı) sonuçlar sayılır; başarısızlıkta Baileys gömülü eski
+  // sürümü isLatest:false ile döner.
+  const canli = [];
+  for (const fn of [lib.fetchLatestWaWebVersion, lib.fetchLatestBaileysVersion]) {
+    if (typeof fn !== 'function') continue;
+    try {
+      const s = await fn({ timeout: 10000 });
+      if (s && s.isLatest && !s.error && surumGecerli(s.version)) canli.push(s.version);
+    } catch (e) { /* sonraki kaynak */ }
   }
-  if (!version && typeof lib.fetchLatestBaileysVersion === 'function') {
-    try { version = gecerli(await lib.fetchLatestBaileysVersion()); } catch (e) { version = null; }
-  }
-  if (version) { surumYaz(version); return version; }
-  return surumOku() || undefined;
+  const enIyiCanli = enYeni(...canli);
+  if (enIyiCanli) surumYaz(enIyiCanli);
+  return enYeni(enIyiCanli, surumOku(), SURUM_TABANI);
 }
 
 function sessizGunluk() {
