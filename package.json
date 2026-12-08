@@ -19,7 +19,7 @@
     "yayinla": "electron-builder --win --publish always"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.23",
+    "@whiskeysockets/baileys": "^7.1.1",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.9",
     "mssql": "9.3.2",
