@@ -1,0 +1,25 @@
+# Windows kurulum dosyasini GitHub'in Windows makinesinde derler (yayinlamaz).
+# Cikan exe + blockmap + latest.yml "kurulum" artifact'i olarak indirilir ve
+# hizli-belge-doldurucu-releases deposuna elle yuklenir.
+name: Windows derle
+on:
+  workflow_dispatch:
+jobs:
+  derle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kurulum
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
